@@ -27,7 +27,9 @@ type Config struct {
 	PositionWorkers       int
 	PositionQueueSize     int
 	PushHTTPURL           string
-	PushRequestTimeout    time.Duration
+    GRPCAddr string
+	PushGRPCAddr       string
+	PushRequestTimeout time.Duration
 }
 
 func Load() (Config, error) {
@@ -88,7 +90,7 @@ func Load() (Config, error) {
 	if cfg.PositionQueueSize, err = intEnv("POSITION_QUEUE_SIZE"); err != nil {
 		return Config{}, err
 	}
-	if cfg.PushHTTPURL, err = requiredEnv("PUSH_HTTP_URL"); err != nil {
+	if cfg.PushGRPCAddr, err = requiredEnv("PUSH_GRPC_ADDR"); err != nil {
 		return Config{}, err
 	}
 	if cfg.PushRequestTimeout, err = durationEnv("PUSH_REQUEST_TIMEOUT"); err != nil {
@@ -112,6 +114,12 @@ func Load() (Config, error) {
 	}
 	if minConns > maxConns {
 		return Config{}, fmt.Errorf("DATABASE_MIN_CONNS cannot exceed DATABASE_MAX_CONNS")
+	}
+	if cfg.GRPCAddr, err = requiredEnv("GRPC_ADDR"); err != nil {
+    	return Config{}, err
+	}
+	if cfg.PushGRPCAddr, err = requiredEnv("PUSH_GRPC_ADDR"); err != nil {
+		return Config{}, err
 	}
 
 	cfg.DatabaseMaxConns = int32(maxConns)

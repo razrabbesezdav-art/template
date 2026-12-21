@@ -2,9 +2,9 @@ package container
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"time"
-
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/razrabbesezdav-art/template/internal/config"
@@ -27,6 +27,7 @@ type Container struct {
 
 	PositionPool    *positions.Pool
 	PositionScanner *positions.Scanner
+	PushClient *push.Client
 
 	DB *pgxpool.Pool
 }
@@ -46,7 +47,10 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	txManager := transaction.NewManager(dbPool)
 	tripRepo := trip.NewRepo(dbPool, cfg.DatabaseQueryTimeout)
 
-	pushClient := push.NewClient(cfg.PushHTTPURL, cfg.PushRequestTimeout)
+	pushClient, err := push.NewClient(cfg.PushGRPCAddr, cfg.PushRequestTimeout, logger)
+		if err != nil {
+		return nil, fmt.Errorf("init push client: %w", err)
+	}
 
 	workerPool := positions.NewPool(
 		cfg.PositionWorkers,
@@ -77,6 +81,7 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		PositionGetUC:   positionGetUC,
 		PositionPool:    workerPool,
 		PositionScanner: scanner,
+		PushClient: pushClient,
 		DB:              dbPool,
 	}, nil
 }
