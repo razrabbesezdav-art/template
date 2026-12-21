@@ -16,9 +16,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.24.0"
 )
 
-// Init настраивает провайдеры трейсов и метрик, а также логгер slog.
 func Init(ctx context.Context, serviceName, logLevel string) (*slog.Logger, func(context.Context) error, error) {
-	// 1. Настраиваем логгер slog
 	var level slog.Level
 	switch logLevel {
 	case "debug":
@@ -35,8 +33,8 @@ func Init(ctx context.Context, serviceName, logLevel string) (*slog.Logger, func
 
 	handler := NewTraceHandler(slog.NewJSONHandler(os.Stdout, &slog.HandlerOptions{Level: level}))
 	logger := slog.New(handler)
-	slog.SetDefault(logger) 
-	
+	slog.SetDefault(logger)
+
 	res, err := resource.New(ctx,
 		resource.WithAttributes(
 			semconv.ServiceName(serviceName),

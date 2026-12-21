@@ -5,10 +5,13 @@ import (
 	"fmt"
 	"log/slog"
 	"time"
+
 	"github.com/exaring/otelpgx"
 	"github.com/jackc/pgx/v5/pgxpool"
+
 	"github.com/razrabbesezdav-art/template/internal/config"
 	"github.com/razrabbesezdav-art/template/internal/gateway/push"
+	kafka "github.com/razrabbesezdav-art/template/internal/infra/kafka"
 	"github.com/razrabbesezdav-art/template/internal/infra/postgres/transaction"
 	"github.com/razrabbesezdav-art/template/internal/repository/trip"
 	usecaseCreate "github.com/razrabbesezdav-art/template/internal/usecase/trip/create"
@@ -27,7 +30,8 @@ type Container struct {
 
 	PositionPool    *positions.Pool
 	PositionScanner *positions.Scanner
-	PushClient *push.Client
+	PushClient      *push.Client
+	Producer        *kafka.Producer
 
 	DB *pgxpool.Pool
 }
@@ -47,8 +51,16 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 	txManager := transaction.NewManager(dbPool)
 	tripRepo := trip.NewRepo(dbPool, cfg.DatabaseQueryTimeout)
 
+	producer := kafka.NewProducer(cfg.BrokerBrokers)
+	eventPublisher := kafka.NewTripCompletedPublisher(producer, cfg.TripEventsTopic)
+
+	finishUC := usecaseFinish.New(tripRepo, txManager,
+		usecaseFinish.WithEventPublisher(eventPublisher),
+		usecaseFinish.WithLogger(logger),
+	)
+
 	pushClient, err := push.NewClient(cfg.PushGRPCAddr, cfg.PushRequestTimeout, logger)
-		if err != nil {
+	if err != nil {
 		return nil, fmt.Errorf("init push client: %w", err)
 	}
 
@@ -61,7 +73,6 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 
 	createUC := usecaseCreate.New(tripRepo, txManager)
 	getUC := usecaseGet.New(tripRepo)
-	finishUC := usecaseFinish.New(tripRepo, txManager)
 	positionSaveUC := usecasePosition.New(tripRepo, txManager, workerPool, time.Now)
 	positionGetUC := usecasePosition.NewGet(tripRepo)
 
@@ -81,7 +92,8 @@ func New(ctx context.Context, cfg config.Config, logger *slog.Logger) (*Containe
 		PositionGetUC:   positionGetUC,
 		PositionPool:    workerPool,
 		PositionScanner: scanner,
-		PushClient: pushClient,
+		PushClient:      pushClient,
+		Producer:        producer,
 		DB:              dbPool,
 	}, nil
 }

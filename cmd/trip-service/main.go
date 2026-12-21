@@ -61,8 +61,10 @@ func main() {
 	defer c.DB.Close()
 
 	defer func() {
-		if err := c.PushClient.Close(); err != nil {
-			logger.Error("close push client", slog.String("error", err.Error()))
+		if c.Producer != nil {
+			if err := c.Producer.Close(); err != nil {
+				logger.Error("close kafka producer", slog.String("error", err.Error()))
+			}
 		}
 	}()
 

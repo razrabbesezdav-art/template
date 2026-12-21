@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
-
 type Config struct {
 	HTTPAddr                string
 	DatabaseURL             string
@@ -30,11 +30,22 @@ type Config struct {
     GRPCAddr string
 	PushGRPCAddr       string
 	PushRequestTimeout time.Duration
+	BrokerBrokers  []string
+	TripEventsTopic string
 }
 
 func Load() (Config, error) {
 	var cfg Config
 	var err error
+	brokersRaw, err := requiredEnv("BROKER_BROKERS")
+	if err != nil {
+		return Config{}, err
+	}
+	cfg.BrokerBrokers = splitAndTrim(brokersRaw)
+
+	if cfg.TripEventsTopic, err = requiredEnv("TRIP_EVENTS_TOPIC"); err != nil {
+		return Config{}, err
+	}
 
 	if cfg.HTTPAddr, err = requiredEnv("HTTP_ADDR"); err != nil {
 		return Config{}, err
@@ -164,4 +175,15 @@ func intEnv(key string) (int, error) {
 		return 0, fmt.Errorf("invalid %s: %w", key, err)
 	}
 	return number, nil
+}
+func splitAndTrim(s string) []string {
+	parts := strings.Split(s, ",")
+	out := make([]string, 0, len(parts))
+	for _, p := range parts {
+		p = strings.TrimSpace(p)
+		if p != "" {
+			out = append(out, p)
+		}
+	}
+	return out
 }
